@@ -55,11 +55,14 @@ namespace ContentCms.API.Controllers
         }
 
         /// <summary>
-        /// Create a new user
+        /// Create a new user. Admin only (public sign-up goes through the Register page).
         /// </summary>
         [HttpPost]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserDto createUserDto)
         {
+            if (GetRequesterId() == null) return Unauthorized(new { message = "Invalid or missing authentication token." });
+            if (!IsAdmin()) return Forbid();
+
             if (!ModelState.IsValid)
             {
                 return BadRequest(ModelState);
@@ -76,7 +79,16 @@ namespace ContentCms.API.Controllers
             };
 
             var createdUser = await _usersService.CreateUserAsync(user);
-            return CreatedAtAction(nameof(GetUser), new { id = createdUser.Id }, createdUser);
+            return CreatedAtAction(nameof(GetUser), new { id = createdUser.Id }, new
+            {
+                createdUser.Id,
+                createdUser.Username,
+                createdUser.Email,
+                createdUser.Role,
+                createdUser.IsActive,
+                createdUser.IsDeleted,
+                createdUser.CreatedAt
+            });
         }
 
         /// <summary>
