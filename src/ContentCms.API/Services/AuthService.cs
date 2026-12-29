@@ -2,6 +2,8 @@ using ContentCms.API.Models;
 using ContentCms.API.Services.Plugins;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace ContentCms.API.Services
 {
@@ -25,17 +27,12 @@ namespace ContentCms.API.Services
             var user = _context.Users
                 .FirstOrDefault(u => u.Username == login || u.Email == login);
 
-            if (user == null)
+            if (user == null || !PasswordMatches(user.Password, password))
             {
                 _logger.LogWarning("Authentication failed for login: {Login}", login);
                 throw new UnauthorizedAccessException("Invalid username or password.");
             }
 
-            // In a real application, you would hash the password and compare it here
-            // For now, we'll use a simple comparison (this should be improved with proper password hashing)
-            // Assuming password is stored as plain text for this implementation
-            // TODO: Implement proper password hashing (e.g., BCrypt)
-            
             // Generate base64 auth token containing user ID and role
             var tokenData = $"{user.Id}:{user.Role}";
             var tokenBytes = System.Text.Encoding.UTF8.GetBytes(tokenData);
@@ -47,6 +44,18 @@ namespace ContentCms.API.Services
             _logger.LogInformation("User {UserId} ({Username}) authenticated successfully", user.Id, user.Username);
             
             return authToken;
+        }
+
+        // Passwords are currently stored as plain text.
+        // TODO: Implement proper password hashing (e.g., BCrypt)
+        private static bool PasswordMatches(string? stored, string? supplied)
+        {
+            if (string.IsNullOrEmpty(stored) || string.IsNullOrEmpty(supplied))
+                return false;
+
+            return CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(stored),
+                Encoding.UTF8.GetBytes(supplied));
         }
 
         public void Logout(int userId)
