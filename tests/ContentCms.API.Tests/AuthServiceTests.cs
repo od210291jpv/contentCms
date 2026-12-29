@@ -63,6 +63,21 @@ namespace ContentCms.API.Tests
             Assert.Null(_auth.ValidateToken(token));
         }
 
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        public void DeactivatedOrDeletedUser_CannotLogIn_AndLosesExistingSession(bool isActive, bool isDeleted)
+        {
+            var token = _auth.Authenticate("alice", Password);
+
+            _user.IsActive = isActive;
+            _user.IsDeleted = isDeleted;
+            _db.SaveChanges();
+
+            Assert.Null(_auth.ValidateToken(token));
+            Assert.Throws<UnauthorizedAccessException>(() => _auth.Authenticate("alice", Password));
+        }
+
         [Fact]
         public void Authenticate_UnknownUser_Throws()
         {

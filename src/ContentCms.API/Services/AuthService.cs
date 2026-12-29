@@ -27,7 +27,7 @@ namespace ContentCms.API.Services
             var user = _context.Users
                 .FirstOrDefault(u => u.Username == login || u.Email == login);
 
-            if (user == null || !PasswordMatches(user.Password, password))
+            if (user is not { IsActive: true, IsDeleted: false } || !PasswordMatches(user.Password, password))
             {
                 _logger.LogWarning("Authentication failed for login: {Login}", login);
                 throw new UnauthorizedAccessException("Invalid username or password.");
@@ -109,7 +109,8 @@ namespace ContentCms.API.Services
                 if (!_activeSessions.ContainsKey(userId))
                     return null;
 
-                return userId;
+                // Deactivating or deleting a user also cuts off sessions opened before that
+                return _context.Users.Find(userId) is { IsActive: true, IsDeleted: false } ? userId : null;
             }
             catch
             {
